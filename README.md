@@ -64,6 +64,17 @@ node src/cli.mjs preview --open              # 在浏览器打开离线预览（
 node src/cli.mjs reset                       # 一键恢复 Codex 原始外观
 ```
 
+### 开机自启与无黑框启动器（零常驻进程） / Autostart & Launcher App
+
+支持一键生成带 Codex 图标的轻量 macOS 启动器 `~/Applications/Codex GPT Look.app` 与一次性 `LaunchAgent`（登录后拉起带主题的 Codex 并立即退出，**0 后台常驻进程**）：
+
+```sh
+./scripts/setup-autostart.sh     # 安装启动器 App（可拖到 Dock）并启用开机自启
+~/.gpt-look/scripts/remove-autostart.sh   # 一键取消开机自启并移走启动器
+```
+
+> 提示：如果系统设置或 ChatGPT 自带的「登录时打开」也处于开启状态，建议关闭原版自带的开机自启，仅保留 `gpt-look` 的开机自启，避免抢先以无调试端口模式启动。
+
 ### 安装到用户目录 / Install & Uninstall
 
 ```sh
