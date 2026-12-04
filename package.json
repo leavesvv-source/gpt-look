@@ -1,0 +1,22 @@
+{
+  "name": "gpt-look",
+  "version": "1.0.0",
+  "description": "GPT-chan illustrated theme mod for the Codex desktop app (inspired by xiaoke-look)",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leavesvv-source/gpt-look.git"
+  },
+  "scripts": {
+    "start": "node src/cli.mjs start",
+    "list": "node src/cli.mjs list --aliases",
+    "preview": "node src/cli.mjs preview --open",
+    "status": "node src/cli.mjs status",
+    "reset": "node src/cli.mjs reset",
+    "test": "node tests/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,108 @@
+:root {
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  color: var(--text);
+  background: var(--paper);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--sidebar); overflow: hidden; }
+.controls {
+  position: fixed; z-index: 10; inset: 18px auto 18px 18px; width: 244px; padding: 18px;
+  border: 1px solid var(--border); border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-alt) 90%, transparent);
+  backdrop-filter: blur(18px); box-shadow: 0 14px 40px rgba(20, 14, 34, 0.14);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.mark {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: 18px;
+}
+.brand strong, .brand small { display: block; }
+.brand small, .hint { color: var(--muted); font-size: 12px; }
+label { display: block; margin: 14px 0; color: var(--text-secondary); font-size: 13px; }
+select, input { display: block; width: 100%; margin-top: 6px; }
+select {
+  padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+}
+input[type="range"] { accent-color: var(--accent); }
+output { float: right; color: var(--accent); font-weight: 600; }
+button {
+  width: 100%; padding: 9px 12px; border: 0; border-radius: 10px;
+  background: var(--accent); color: #fff; cursor: pointer; font-weight: 560;
+}
+.check { display: flex; gap: 8px; align-items: center; }
+.check input { width: auto; margin: 0; }
+.hint { margin-top: 18px; line-height: 1.5; }
+.workspace {
+  position: fixed; inset: 0 0 0 280px; display: flex; flex-direction: column;
+  background: var(--sidebar); color: var(--text);
+}
+header {
+  position: relative; z-index: 4; height: 48px; padding: 12px 20px;
+  border-bottom: 1px solid var(--border); display: flex; align-items: center;
+}
+.crumb { margin-left: 16px; color: var(--muted); font-size: 13px; }
+.window { margin-left: auto; color: var(--muted); }
+.body { position: relative; flex: 1; display: flex; min-height: 0; }
+.sidebar {
+  width: var(--left); flex-shrink: 0; padding: 22px 18px;
+  background: var(--sidebar); color: var(--muted); font-size: 13px;
+  border-right: 1px solid var(--border); overflow: hidden;
+}
+.sidebar span { display: block; margin-top: 14px; color: var(--text); }
+.canvas {
+  position: relative; flex: 1; overflow: hidden; background: var(--paper);
+  display: flex; align-items: stretch; justify-content: center;
+}
+.art-wrap {
+  position: absolute; top: 0; bottom: 0; right: 0; z-index: 1; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 99%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 99%);
+}
+.art-wrap img {
+  height: 100%; width: auto; max-width: 62vw; display: block;
+  transform: scaleX(-1);
+  -webkit-mask-image: linear-gradient(to left, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, #000 78%, transparent 100%);
+}
+.canvas.art-left .art-wrap { left: 0; right: auto; }
+.canvas.art-left .art-wrap img {
+  transform: none;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
+}
+.veil {
+  position: absolute; top: 0; bottom: 0; left: 0; right: 230px; z-index: 2; pointer-events: none;
+  background: linear-gradient(to right,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 35%), transparent) 0%,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 18%,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 66%,
+    transparent 100%);
+}
+.canvas.art-left .veil {
+  left: 230px; right: 0;
+  background: linear-gradient(to left,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 35%), transparent) 0%,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 18%,
+    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 66%,
+    transparent 100%);
+}
+.conversation {
+  position: relative; z-index: 3; width: 100%; max-width: 720px;
+  margin: auto; padding: 8vh 44px 36px;
+}
+.welcome { font-size: 26px; font-weight: 650; margin-bottom: 36px; text-align: center; }
+.message { max-width: 82%; padding: 13px 17px; border-radius: 16px; margin: 14px 0; }
+.user { margin-left: auto; background: color-mix(in srgb, var(--user-bubble) 88%, transparent); }
+.assistant { background: color-mix(in srgb, var(--surface-alt) 84%, transparent); border: 1px solid var(--border); }
+.composer {
+  margin-top: 40px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px;
+  color: var(--muted); background: color-mix(in srgb, var(--composer) 86%, transparent);
+}
+.composer span { float: right; color: var(--accent); }
+@media (max-width: 900px) {
+  .controls { width: 204px; }
+  .workspace { inset: 0 0 0 232px; }
+  .sidebar { display: none; }
+}

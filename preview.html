@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gpt-look · Codex 主题预览</title>
+<link rel="stylesheet" href="preview.css">
+<main id="app">
+  <aside class="controls">
+    <div class="brand"><span class="mark">✦</span><div><strong>gpt-look</strong><small id="subtitle">Codex 外观 Mod</small></div></div>
+    <label>主题<select id="theme"></select></label>
+    <label>立绘位置
+      <select id="side">
+        <option value="auto">默认（按场景）</option>
+        <option value="right">靠右</option>
+        <option value="left">靠左</option>
+      </select>
+    </label>
+    <label>消息遮罩 <output id="veilValue">42%</output><input id="veil" type="range" min="0" max="80" step="2" value="42"></label>
+    <label>左侧栏 <output id="leftValue">300px</output><input id="left" type="range" min="0" max="420" value="300"></label>
+    <label class="check"><input id="motion" type="checkbox"> 减少动态效果</label>
+    <button id="auto" type="button">按本地时间自动选择</button>
+    <p class="hint">离线预览页面与 Codex 桌面端注入器共享同一套抠图立绘、渐变遮罩与配色。</p>
+  </aside>
+  <section class="workspace">
+    <header><span>Codex</span><span class="crumb">GPT Look Preview</span><span class="window">— □ ×</span></header>
+    <div class="body">
+      <nav class="sidebar">项目<br><span>开发 gpt-look Codex 主题 Mod</span><span>界面适配</span><span>动画开关</span></nav>
+      <div class="canvas">
+        <div class="art-wrap"><img id="art" alt=""></div>
+        <div class="veil"></div>
+        <article class="conversation">
+          <div class="welcome">今天想一起完成什么？</div>
+          <div class="message user">把 GPT 娘主题做到小可 look 的效果。</div>
+          <div class="message assistant">已为你应用清晰无白边抠图、柔和渐变阅读遮罩、配套侧栏配色，以及 Codex 内置快捷切换面板（⌘⇧G）。</div>
+          <div class="composer">和 Codex 一起工作 <span>⌘ Enter</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="preview.js"></script>
