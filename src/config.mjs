@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG = {
   theme: 'afternoon',
   auto: false,
   port: 9229,
-  veil: 0.42,
+  veil: 0.56,
   side: 'auto', // 'auto' | 'left' | 'right'
   leftPanel: 340,
   rightPanel: 0,

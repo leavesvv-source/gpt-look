@@ -73,20 +73,10 @@ header {
   mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
 }
 .veil {
-  position: absolute; top: 0; bottom: 0; left: 0; right: 230px; z-index: 2; pointer-events: none;
-  background: linear-gradient(to right,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 35%), transparent) 0%,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 18%,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 66%,
-    transparent 100%);
-}
-.canvas.art-left .veil {
-  left: 230px; right: 0;
-  background: linear-gradient(to left,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 35%), transparent) 0%,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 18%,
-    color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent) 66%,
-    transparent 100%);
+  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: min(792px, calc(100% - 20px)); z-index: 2; pointer-events: none;
+  background: color-mix(in srgb, var(--surface) calc(var(--veil) * 100%), transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 0 42px 26px color-mix(in srgb, var(--surface) calc(var(--veil) * 65%), transparent);
 }
 .conversation {
   position: relative; z-index: 3; width: 100%; max-width: 720px;

@@ -31,6 +31,7 @@ export const themes = {
     border: 'rgba(92, 62, 68, 0.11)',
     accent: '#9a68b8',
     accentSoft: 'rgba(154, 104, 184, 0.14)',
+    link: '#7249a3',
     fx: 'morning',
   },
   afternoon: {
@@ -56,6 +57,7 @@ export const themes = {
     border: 'rgba(84, 65, 96, 0.11)',
     accent: '#7f62b5',
     accentSoft: 'rgba(127, 98, 181, 0.14)',
+    link: '#6446a3',
     fx: 'afternoon',
   },
   cafe: {
@@ -81,6 +83,7 @@ export const themes = {
     border: 'rgba(88, 60, 52, 0.12)',
     accent: '#9c5e78',
     accentSoft: 'rgba(156, 94, 120, 0.14)',
+    link: '#864262',
     fx: 'cafe',
   },
   rain: {
@@ -106,6 +109,7 @@ export const themes = {
     border: 'rgba(58, 70, 108, 0.12)',
     accent: '#6371ad',
     accentSoft: 'rgba(99, 113, 173, 0.15)',
+    link: '#465699',
     fx: 'rain',
   },
   dusk: {
@@ -131,6 +135,7 @@ export const themes = {
     border: 'rgba(104, 62, 84, 0.12)',
     accent: '#9d5882',
     accentSoft: 'rgba(157, 88, 130, 0.15)',
+    link: '#853f6a',
     fx: 'dusk',
   },
   night: {
@@ -156,12 +161,13 @@ export const themes = {
     border: 'rgba(196, 184, 232, 0.14)',
     accent: '#b992e8',
     accentSoft: 'rgba(185, 146, 232, 0.20)',
+    link: '#b7a8ff',
     fx: 'night',
   },
 }
 
 export const DEFAULT_THEME = 'afternoon'
-export const DEFAULT_VEIL = 0.42
+export const DEFAULT_VEIL = 0.56
 export const themeList = Object.values(themes)
 
 export function findTheme(query) {

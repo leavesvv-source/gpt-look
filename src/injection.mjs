@@ -16,7 +16,6 @@ export function buildInjection(activeTheme, config = {}) {
   const allThemes = allThemesWithWebp()
   if (activeTheme?.id && allThemes[activeTheme.id]) {
     allThemes[activeTheme.id] = { ...allThemes[activeTheme.id], ...activeTheme }
-    // Prefer compact WebP if present in bundle; otherwise keep provided imageData
     const compact = allThemesWithWebp()[activeTheme.id]
     if (compact?.imageData) allThemes[activeTheme.id].imageData = compact.imageData
   }
@@ -40,7 +39,9 @@ export function buildInjection(activeTheme, config = {}) {
   return `(() => {
     const PAYLOAD = ${payload};
     const DISABLED_KEY = 'gpt-look-disabled';
-    const STATE_KEY = 'gpt-look-state-v2';
+    const STATE_KEY = 'gpt-look-state-v3';
+    const TRANSCRIPT = 760;
+    const FACE_MARGIN = 96;
 
     const cleanup = () => {
       if (typeof window.__GPT_LOOK_CLEANUP__ === 'function') {
@@ -75,11 +76,10 @@ export function buildInjection(activeTheme, config = {}) {
       window.__GPT_LOOK_ORIG_THEME__ = root.getAttribute('data-theme');
     }
 
-    // Merge pushed CLI config (takes precedence when CLI explicitly applies)
     const state = {
       themeId: PAYLOAD.initialThemeId,
       auto: PAYLOAD.config.auto,
-      veil: Math.max(0, Math.min(1, PAYLOAD.config.veil)),
+      veil: Math.max(0, Math.min(0.92, PAYLOAD.config.veil)),
       side: PAYLOAD.config.side,
       leftPanel: Math.max(0, PAYLOAD.config.leftPanel),
       rightPanel: Math.max(0, PAYLOAD.config.rightPanel),
@@ -146,39 +146,40 @@ export function buildInjection(activeTheme, config = {}) {
       return { surfaceHost, mainEl, shellEl };
     };
 
-    const computeFaceClearance = (theme) => {
+    // xiaoke-look style faceShift: place the character's face in the open gap
+    // outside the centered 760px transcript column so artwork never fights text.
+    const computeLayout = (theme, side) => {
       const rect = stage.getBoundingClientRect();
+      const w = rect.width || Math.max(600, window.innerWidth - state.leftPanel - state.rightPanel);
       const h = rect.height || window.innerHeight || 846;
-      const w = rect.width || window.innerWidth || 1130;
-      const imgW = Math.min(h / (theme.aspect || 1.5), w * 0.62, 720);
-      const raw = Math.round(imgW * ((theme.face?.x || 0.34) + 0.14));
-      return Math.max(180, Math.min(raw, Math.round(w * 0.36)));
+      const gap = Math.max(0, (w - TRANSCRIPT) / 2);
+      const imgW = Math.min(h / (theme.aspect || 1.5), w * 0.56, 640);
+      const faceFromEdge = imgW * (theme.face?.x || 0.33);
+      const desiredFace = Math.max(FACE_MARGIN, Math.min(gap * 0.56, faceFromEdge));
+      const outwardShift = Math.max(0, Math.round(faceFromEdge - desiredFace));
+      const shiftX = side === 'right' ? outwardShift : -outwardShift;
+      const veilWidth = Math.min(TRANSCRIPT + 36, Math.max(320, Math.round(w - 20)));
+      return { shiftX, veilWidth, gap };
     };
 
     const buildCss = (theme) => {
       const side = effectiveSide(theme);
-      const veil = Math.max(0, Math.min(1, Number(state.veil) || 0));
       const isRight = side === 'right';
-      const faceClear = computeFaceClearance(theme);
-      const innerFade = isRight
-        ? 'linear-gradient(to left, #000 0%, #000 78%, transparent 100%)'
-        : 'linear-gradient(to right, #000 0%, #000 78%, transparent 100%)';
-      const veilBg = isRight
-        ? \`linear-gradient(to right,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 35)}%, transparent) 0%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 100)}%, transparent) 16%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 100)}%, transparent) 66%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 55)}%, transparent) 82%,
-            transparent 100%)\`
-        : \`linear-gradient(to left,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 35)}%, transparent) 0%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 100)}%, transparent) 16%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 100)}%, transparent) 66%,
-            color-mix(in srgb, var(--gpt-look-surface) \${Math.round(veil * 55)}%, transparent) 82%,
-            transparent 100%)\`;
+      const isDark = theme.mode === 'dark';
+      const veil = Math.max(0, Math.min(0.92, Number(state.veil) || 0));
+      // On dark looks with bright white hair/clothes, boost glass veil slightly when enabled
+      const effVeil = veil === 0 ? 0 : Math.min(0.92, isDark ? Math.max(veil, veil * 0.72 + 0.22) : veil);
+      const blurPx = veil === 0 ? 0 : (isDark ? 16 : 14);
+      const { shiftX, veilWidth } = computeLayout(theme, side);
+
+      // xiaoke-look style fade_left (~42%): inner side dissolves smoothly to paper before text center
+      const innerFade = 'linear-gradient(to right, #000 0%, #000 50%, rgba(0,0,0,0.82) 64%, rgba(0,0,0,0.36) 80%, transparent 98%)';
+      const artFilter = isDark ? 'brightness(0.84) contrast(1.04) saturate(0.95)' : 'none';
+      const linkColor = theme.link || theme.accent;
 
       return \`
-        :root[data-gpt-look] {
+        :root[data-gpt-look],
+        :root[data-gpt-look] [data-theme] {
           --gpt-look-paper: \${theme.paper};
           --gpt-look-sidebar: \${theme.sidebar};
           --gpt-look-surface: \${theme.surface};
@@ -191,29 +192,58 @@ export function buildInjection(activeTheme, config = {}) {
           --gpt-look-border: \${theme.border};
           --gpt-look-accent: \${theme.accent};
           --gpt-look-accent-soft: \${theme.accentSoft};
-          --gpt-look-veil: \${veil};
+          --gpt-look-link: \${linkColor};
+          --gpt-look-veil: \${effVeil};
           --gpt-look-left-panel: \${state.leftPanel}px;
           --gpt-look-right-panel: \${state.rightPanel}px;
 
-          /* Codex Desktop real design tokens */
-          --app-color-background-surface-under: var(--gpt-look-sidebar);
-          --color-token-side-bar-background: var(--gpt-look-sidebar);
-          --app-color-background-surface: var(--gpt-look-paper);
-          --color-surface: var(--gpt-look-surface);
-          --color-surface-secondary: var(--gpt-look-surface-alt);
-          --color-surface-elevated: var(--gpt-look-surface-alt);
-          --color-surface-elevated-secondary: var(--gpt-look-surface);
-          --color-surface-canvas: var(--gpt-look-paper);
-          --color-background-composer-surface: color-mix(in srgb, var(--gpt-look-composer) 84%, transparent);
-          --color-background-user-message: color-mix(in srgb, var(--gpt-look-user-bubble) 86%, transparent);
-          --color-border: var(--gpt-look-border);
-          --color-border-subtle: var(--gpt-look-border);
-          --codex-base-accent: var(--gpt-look-accent);
-          --codex-theme-accent-color: var(--gpt-look-accent);
-          --color-text: var(--gpt-look-text);
-          --text-primary: var(--gpt-look-text);
-          --color-text-secondary: var(--gpt-look-text-secondary);
-          --text-secondary: var(--gpt-look-text-secondary);
+          color-scheme: \${theme.mode} !important;
+
+          /* Codex Desktop surfaces & borders */
+          --app-color-background-surface-under: var(--gpt-look-sidebar) !important;
+          --color-token-side-bar-background: var(--gpt-look-sidebar) !important;
+          --app-color-background-surface: var(--gpt-look-paper) !important;
+          --color-surface: var(--gpt-look-surface) !important;
+          --color-surface-secondary: var(--gpt-look-surface-alt) !important;
+          --color-surface-tertiary: var(--gpt-look-surface-alt) !important;
+          --color-surface-card: color-mix(in srgb, var(--gpt-look-surface-alt) 90%, transparent) !important;
+          --color-surface-elevated: var(--gpt-look-surface-alt) !important;
+          --color-surface-elevated-secondary: var(--gpt-look-surface) !important;
+          --color-surface-canvas: var(--gpt-look-paper) !important;
+          --color-background-composer-surface: color-mix(in srgb, var(--gpt-look-composer) 90%, transparent) !important;
+          --color-background-user-message: color-mix(in srgb, var(--gpt-look-user-bubble) 92%, transparent) !important;
+          --color-token-text-code-block-background: color-mix(in srgb, var(--gpt-look-surface-alt) 94%, transparent) !important;
+          --color-border: var(--gpt-look-border) !important;
+          --color-border-subtle: var(--gpt-look-border) !important;
+          --codex-base-accent: var(--gpt-look-accent) !important;
+          --codex-theme-accent-color: var(--gpt-look-accent) !important;
+
+          /* Full Codex text & prose token coverage (prevents dark-on-dark / light-on-light) */
+          --app-color-text-foreground: var(--gpt-look-text) !important;
+          --app-color-text-foreground-secondary: var(--gpt-look-text-secondary) !important;
+          --app-color-text-foreground-tertiary: var(--gpt-look-muted) !important;
+          --color-token-foreground: var(--gpt-look-text) !important;
+          --color-token-text-primary: var(--gpt-look-text) !important;
+          --color-token-text-secondary: var(--gpt-look-text-secondary) !important;
+          --color-token-text-tertiary: var(--gpt-look-muted) !important;
+          --color-token-description-foreground: var(--gpt-look-text-secondary) !important;
+          --color-token-dropdown-foreground: var(--gpt-look-text) !important;
+          --color-text: var(--gpt-look-text) !important;
+          --color-text-primary: var(--gpt-look-text) !important;
+          --color-text-prose: var(--gpt-look-text) !important;
+          --color-text-emphasis: var(--gpt-look-text) !important;
+          --color-text-user-message: var(--gpt-look-text) !important;
+          --color-text-secondary: var(--gpt-look-text-secondary) !important;
+          --color-text-tertiary: var(--gpt-look-muted) !important;
+          --text-primary: var(--gpt-look-text) !important;
+          --text-secondary: var(--gpt-look-text-secondary) !important;
+          --text-tertiary: var(--gpt-look-muted) !important;
+          --color-token-text-link-foreground: var(--gpt-look-link) !important;
+          --link-primary-text-color: var(--gpt-look-link) !important;
+        }
+
+        :root[data-gpt-look] body {
+          color: var(--gpt-look-text) !important;
         }
 
         :root[data-gpt-look] .macos-window-backdrop {
@@ -221,7 +251,7 @@ export function buildInjection(activeTheme, config = {}) {
         }
 
         :root[data-gpt-look] .gpt-look-shell {
-          background-color: color-mix(in srgb, var(--gpt-look-sidebar) 90%, transparent) !important;
+          background-color: var(--gpt-look-sidebar) !important;
         }
 
         :root[data-gpt-look] .gpt-look-surface-host {
@@ -232,8 +262,9 @@ export function buildInjection(activeTheme, config = {}) {
         :root[data-gpt-look] .gpt-look-main {
           background-color: transparent !important;
           background-image: none !important;
-          --color-token-main-surface-primary: transparent;
-          --app-color-background-surface: transparent;
+          color: var(--gpt-look-text) !important;
+          --color-token-main-surface-primary: transparent !important;
+          --app-color-background-surface: transparent !important;
         }
 
         :root[data-gpt-look] .gpt-look-main > .bg-surface,
@@ -242,14 +273,19 @@ export function buildInjection(activeTheme, config = {}) {
         }
 
         :root[data-gpt-look] .gpt-look-main [class*="bg-surface-elevated"] {
-          background-color: color-mix(in srgb, var(--gpt-look-surface-alt) 82%, transparent) !important;
+          background-color: color-mix(in srgb, var(--gpt-look-surface-alt) 88%, transparent) !important;
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
         }
 
+        :root[data-gpt-look] .gpt-look-main pre,
+        :root[data-gpt-look] .gpt-look-main code {
+          color: var(--gpt-look-text);
+        }
+
         :root[data-gpt-look] .gpt-look-main form,
         :root[data-gpt-look] .gpt-look-main [class*="composer"] {
-          --color-surface: color-mix(in srgb, var(--gpt-look-composer) 88%, transparent);
+          --color-surface: color-mix(in srgb, var(--gpt-look-composer) 92%, transparent) !important;
         }
 
         #gpt-look-stage {
@@ -260,7 +296,7 @@ export function buildInjection(activeTheme, config = {}) {
           pointer-events: none;
           z-index: 0;
           background: var(--gpt-look-paper);
-          transition: background-color 420ms ease;
+          transition: background-color 360ms ease;
         }
 
         #gpt-look-stage[data-fallback="true"] {
@@ -268,14 +304,6 @@ export function buildInjection(activeTheme, config = {}) {
           inset: 0;
           left: var(--gpt-look-left-panel);
           right: var(--gpt-look-right-panel);
-        }
-
-        #gpt-look-particles {
-          position: absolute;
-          inset: 0;
-          z-index: 4;
-          pointer-events: none;
-          overflow: hidden;
         }
 
         #gpt-look-layer {
@@ -289,15 +317,16 @@ export function buildInjection(activeTheme, config = {}) {
           display: flex;
           align-items: flex-start;
           \${isRight ? 'justify-content: flex-end;' : 'justify-content: flex-start;'}
-          -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 99%);
-          mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 99%);
-          transition: opacity 320ms ease;
+          transform: translateX(\${shiftX}px);
+          -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.45) 88%, transparent 99%);
+          mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.45) 88%, transparent 99%);
+          transition: transform 220ms ease, opacity 280ms ease;
         }
 
         #gpt-look-layer img {
           height: 100%;
           width: auto;
-          max-width: min(64vw, 720px);
+          max-width: min(56vw, 640px);
           object-fit: contain;
           object-position: left top;
           display: block;
@@ -306,18 +335,37 @@ export function buildInjection(activeTheme, config = {}) {
           transform: \${isRight ? 'scaleX(-1)' : 'none'};
           -webkit-mask-image: \${innerFade};
           mask-image: \${innerFade};
+          filter: \${artFilter};
           opacity: 0.96;
         }
 
+        /* xiaoke-look style frosted glass veil anchored strictly to the centered conversation column */
         #gpt-look-veil {
           position: absolute;
           top: 0;
           bottom: 0;
-          \${isRight ? 'left: 0; right: ' + Math.max(120, faceClear - 40) + 'px;' : 'left: ' + Math.max(120, faceClear - 40) + 'px; right: 0;'}
+          left: 50%;
+          transform: translateX(-50%);
+          width: \${veilWidth}px;
           z-index: 3;
           pointer-events: none;
-          background: \${veilBg};
-          transition: opacity 240ms ease;
+          background: \${effVeil > 0
+            ? 'color-mix(in srgb, var(--gpt-look-surface) ' + Math.round(effVeil * 100) + '%, transparent)'
+            : 'transparent'};
+          backdrop-filter: \${blurPx > 0 ? 'blur(' + blurPx + 'px)' : 'none'};
+          -webkit-backdrop-filter: \${blurPx > 0 ? 'blur(' + blurPx + 'px)' : 'none'};
+          box-shadow: \${effVeil > 0
+            ? '0 0 42px 26px color-mix(in srgb, var(--gpt-look-surface) ' + Math.round(effVeil * 65) + '%, transparent)'
+            : 'none'};
+          transition: background-color 220ms ease, backdrop-filter 220ms ease, width 180ms ease;
+        }
+
+        #gpt-look-particles {
+          position: absolute;
+          inset: 0;
+          z-index: 4;
+          pointer-events: none;
+          overflow: hidden;
         }
 
         :root[data-gpt-look-reduced="true"] #gpt-look-particles g {
@@ -328,7 +376,7 @@ export function buildInjection(activeTheme, config = {}) {
           #gpt-look-particles g { animation: none !important; }
         }
 
-        /* Unobtrusive floating GPT-Look switcher */
+        /* Floating GPT-Look switcher */
         #gpt-look-widget {
           position: fixed;
           right: 16px;
@@ -347,20 +395,20 @@ export function buildInjection(activeTheme, config = {}) {
           padding: 0 11px;
           border-radius: 999px;
           border: 1px solid var(--gpt-look-border);
-          background: color-mix(in srgb, var(--gpt-look-surface-alt) 78%, transparent);
+          background: color-mix(in srgb, var(--gpt-look-surface-alt) 82%, transparent);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
           color: var(--gpt-look-text);
           cursor: pointer;
-          opacity: 0.62;
-          box-shadow: 0 4px 16px rgba(18, 14, 28, 0.10);
-          transition: opacity 180ms ease, transform 180ms ease, border-color 180ms ease;
+          opacity: 0.65;
+          box-shadow: 0 4px 16px rgba(18, 14, 28, 0.12);
+          transition: opacity 180ms ease, border-color 180ms ease;
         }
 
         #gpt-look-pill:hover,
         #gpt-look-widget[data-open="true"] #gpt-look-pill {
           opacity: 1;
-          border-color: color-mix(in srgb, var(--gpt-look-accent) 45%, var(--gpt-look-border));
+          border-color: color-mix(in srgb, var(--gpt-look-accent) 48%, var(--gpt-look-border));
         }
 
         #gpt-look-pill .gl-spark {
@@ -373,14 +421,14 @@ export function buildInjection(activeTheme, config = {}) {
           position: absolute;
           right: 0;
           bottom: 38px;
-          width: 324px;
+          width: 326px;
           padding: 14px;
           border-radius: 16px;
           border: 1px solid var(--gpt-look-border);
-          background: color-mix(in srgb, var(--gpt-look-surface-alt) 94%, transparent);
+          background: color-mix(in srgb, var(--gpt-look-surface-alt) 95%, transparent);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
-          box-shadow: 0 18px 48px rgba(14, 12, 26, 0.22);
+          box-shadow: 0 18px 48px rgba(14, 12, 26, 0.24);
           display: none;
           flex-direction: column;
           gap: 12px;
@@ -388,13 +436,6 @@ export function buildInjection(activeTheme, config = {}) {
 
         #gpt-look-widget[data-open="true"] #gpt-look-panel {
           display: flex;
-        }
-
-        .gl-head {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
         }
 
         .gl-head strong {
@@ -484,6 +525,29 @@ export function buildInjection(activeTheme, config = {}) {
           cursor: pointer;
         }
 
+        .gl-presets {
+          display: flex;
+          gap: 5px;
+          margin-top: 4px;
+        }
+
+        .gl-presets button {
+          flex: 1;
+          border: 1px solid var(--gpt-look-border);
+          background: var(--gpt-look-surface);
+          color: var(--gpt-look-text-secondary);
+          font-size: 10.5px;
+          padding: 3px 6px;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+
+        .gl-presets button[data-active="true"] {
+          background: var(--gpt-look-accent-soft);
+          border-color: var(--gpt-look-accent);
+          color: var(--gpt-look-text);
+        }
+
         .gl-seg {
           display: inline-flex;
           border-radius: 8px;
@@ -521,7 +585,6 @@ export function buildInjection(activeTheme, config = {}) {
           padding: 6px 8px;
           border-radius: 8px;
           cursor: pointer;
-          transition: background-color 140ms ease, border-color 140ms ease;
         }
 
         .gl-btn:hover {
@@ -547,7 +610,7 @@ export function buildInjection(activeTheme, config = {}) {
     const stage = document.createElement('div');
     stage.id = 'gpt-look-stage';
     stage.setAttribute('aria-hidden', 'true');
-    stage.innerHTML = '<div id="gpt-look-particles"></div><div id="gpt-look-layer"><img alt=""></div><div id="gpt-look-veil"></div>';
+    stage.innerHTML = '<div id="gpt-look-layer"><img alt=""></div><div id="gpt-look-veil"></div><div id="gpt-look-particles"></div>';
 
     let mountedHost = null;
     const mountStage = () => {
@@ -575,7 +638,13 @@ export function buildInjection(activeTheme, config = {}) {
       }
     };
 
-    // Build floating switcher widget
+    const syncThemeAttr = (theme) => {
+      if (root.getAttribute('data-theme') !== theme.mode) {
+        root.setAttribute('data-theme', theme.mode);
+      }
+      root.style.setProperty('color-scheme', theme.mode);
+    };
+
     const widget = document.createElement('div');
     widget.id = 'gpt-look-widget';
     widget.dataset.open = 'false';
@@ -588,6 +657,7 @@ export function buildInjection(activeTheme, config = {}) {
       widget.style.display = 'block';
       const theme = currentTheme();
       const shortName = theme.title.split('·')[0];
+      const veilPct = Math.round(state.veil * 100);
       const cards = Object.values(PAYLOAD.themes).map(t => {
         const active = t.id === theme.id ? 'true' : 'false';
         return '<button class="gl-card" type="button" data-theme-pick="' + t.id + '" data-active="' + active + '" title="' + t.title + '">'
@@ -603,8 +673,13 @@ export function buildInjection(activeTheme, config = {}) {
         +   '</div>'
         +   '<div class="gl-grid">' + cards + '</div>'
         +   '<div>'
-        +     '<div class="gl-row"><label>消息遮罩</label><small>' + Math.round(state.veil * 100) + '%</small></div>'
-        +     '<input class="gl-slider" id="gl-veil-slider" type="range" min="0" max="80" step="2" value="' + Math.round(state.veil * 100) + '">'
+        +     '<div class="gl-row"><label>对话磨砂遮罩</label><small>' + veilPct + '%</small></div>'
+        +     '<input class="gl-slider" id="gl-veil-slider" type="range" min="0" max="92" step="2" value="' + veilPct + '">'
+        +     '<div class="gl-presets">'
+        +       '<button type="button" data-veil-preset="0" data-active="' + (veilPct === 0) + '">全透明 0%</button>'
+        +       '<button type="button" data-veil-preset="56" data-active="' + (veilPct >= 52 && veilPct <= 60) + '">标准 56%</button>'
+        +       '<button type="button" data-veil-preset="80" data-active="' + (veilPct >= 76) + '">专注 80%</button>'
+        +     '</div>'
         +   '</div>'
         +   '<div class="gl-row">'
         +     '<label>立绘位置</label>'
@@ -654,6 +729,15 @@ export function buildInjection(activeTheme, config = {}) {
         };
       }
 
+      widget.querySelectorAll('[data-veil-preset]').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          state.veil = Number(btn.getAttribute('data-veil-preset')) / 100;
+          saveState();
+          renderAll();
+        };
+      });
+
       widget.querySelectorAll('[data-side]').forEach(btn => {
         btn.onclick = (e) => {
           e.stopPropagation();
@@ -692,8 +776,7 @@ export function buildInjection(activeTheme, config = {}) {
     };
 
     const renderStyleOnly = () => {
-      const theme = currentTheme();
-      styleEl.textContent = buildCss(theme);
+      styleEl.textContent = buildCss(currentTheme());
     };
 
     const renderAll = () => {
@@ -701,8 +784,7 @@ export function buildInjection(activeTheme, config = {}) {
       const side = effectiveSide(theme);
       root.dataset.gptLook = theme.id;
       root.dataset.gptLookMode = theme.mode;
-      root.dataset.theme = theme.mode;
-      root.style.setProperty('color-scheme', theme.mode);
+      syncThemeAttr(theme);
       if (state.reducedMotion) root.dataset.gptLookReduced = 'true';
       else root.removeAttribute('data-gpt-look-reduced');
 
@@ -762,6 +844,12 @@ export function buildInjection(activeTheme, config = {}) {
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
+    // Guard root data-theme so Codex React cannot silently flip text back to wrong mode
+    const themeAttrObserver = new MutationObserver(() => {
+      syncThemeAttr(currentTheme());
+    });
+    themeAttrObserver.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => { renderStyleOnly(); })
       : null;
@@ -794,7 +882,7 @@ export function buildInjection(activeTheme, config = {}) {
     window.__GPT_LOOK_INSTALLED__ = true;
     window.__GPT_LOOK_API__ = {
       setTheme: (id) => { if (PAYLOAD.themes[id]) { stopDemo(); state.auto = false; state.themeId = id; saveState(); renderAll(); return true; } return false; },
-      setVeil: (v) => { state.veil = Math.max(0, Math.min(1, Number(v))); saveState(); renderAll(); },
+      setVeil: (v) => { state.veil = Math.max(0, Math.min(0.92, Number(v))); saveState(); renderAll(); },
       setSide: (s) => { if (['auto', 'left', 'right'].includes(s)) { state.side = s; saveState(); renderAll(); } },
       setAuto: (on) => { stopDemo(); state.auto = Boolean(on); if (state.auto) state.themeId = autoThemeId(); saveState(); renderAll(); },
       startDemo,
@@ -807,6 +895,7 @@ export function buildInjection(activeTheme, config = {}) {
       stopDemo();
       clearInterval(autoTimer);
       observer.disconnect();
+      themeAttrObserver.disconnect();
       if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('click', onDocClick, true);
